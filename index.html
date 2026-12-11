@@ -60,11 +60,11 @@ canvas#street{width:100%;aspect-ratio:16/7;border:4px solid #4a2c10;border-radiu
 </style></head><body><div class="wrap">
 <div class="top"><div class="logo">焗米遊戲公司<small>JUMI GAMES</small></div><div class="pill" id="hud">🔥 連續 0 天</div></div>
 <header class="hero"><div class="buildings" id="buildings"></div>
-<img class="cat" src="assets/jumi-real-body.webp" alt="焗米本人，一隻深色眼、一隻霧霧的淺藍白內障眼">
+<img class="cat" src="assets/jumi-real-stand.webp" alt="焗米本人，一隻深色眼、一隻霧霧的淺藍白內障眼">
 <h1>🏮 焗米大街</h1>
 <p class="lede">每天3關。連打連擊。交朋友。分罐頭。<br>無廣告。無付費牆。陪我走一遍嘛。</p>
 <div id="dateline" class="sub"></div></header>
-<div id="msg">喵！！今天的街開了！</div>
+<div id="msg">喵！！今天的街開了！</div><div id="vsbanner" style="display:none;text-align:center;font-weight:900;background:#fffdf7;border:3px dashed #e05252;border-radius:16px;padding:10px;margin:8px auto;max-width:640px"></div>
 <section id="streetbox" aria-label="可走的焗米大街">
 <canvas id="street" width="960" height="420" aria-label="焗米大街場景：左右移動，進店打關卡，跟居民聊天"></canvas>
 <div id="talk">← → 走大街。靠近店按「進店」。居民會跟你喵。</div>
@@ -81,8 +81,13 @@ canvas#street{width:100%;aspect-ratio:16/7;border:4px solid #4a2c10;border-radiu
 <p id="end-line" style="font-weight:800"></p>
 <div><input id="nick" maxlength="12" placeholder="暱稱上榜" aria-label="暱稱"><button id="submit">上榜</button></div>
 <div id="board"></div>
-<div><button id="card">曬戰帖卡</button><button id="copy" class="ghost">複製戰帖</button></div>
+<div><button id="card">曬戰帖卡</button><button id="copy" class="ghost">複製戰帖</button><button id="vscopy" class="ghost">複製挑戰連結</button></div><p id="vsresult" style="font-weight:900;color:#e05252"></p>
 </section>
+<h2>🏆 週賽季 <span id="weekid"></span></h2>
+<p class="sub">週一到週日，每日總分加起來。週榜比誰天天來。喵！</p>
+<section class="panel" style="margin-top:0"><div id="weektotal" style="font-size:40px;font-weight:900;color:#c25e00">0</div>
+<p id="weekline" style="font-weight:800"></p>
+<div><button id="weeksubmit">週分上榜</button></div><div id="weekboard"></div></section>
 <h2>🐱 貓居民圖鑑 <span id="dexcount"></span></h2>
 <p class="sub">打完關卡認識值班居民。再遇見，好感+1。不賣。不抽。</p>
 <section class="dex" id="dex"></section>
@@ -110,16 +115,35 @@ var RESIDENTS=[
 ['拖鞋','鞋店','跑最快','#6a8eae'],['吹風機','理髮廳','風大，話少','#88b8c8'],
 ['掃帚','清潔隊','大街靠牠','#b08968'],['洗衣機','洗衣店','轉啊轉','#7aa5c4'],
 ['烤麵包','麵包店','彈跳出爐','#e0a458'],['蒼蠅王','夜市攤','嗡嗡嗡，朋友','#6b705c']];
-var MECHS=[
-{name:'接罐頭',desc:'拖曳接罐頭30秒。小黃瓜不要接！',time:30},
-{name:'揮爪',desc:'點冒出來的目標30秒。鬧鐘不要打！',time:30},
-{name:'罐頭記憶',desc:'記順序，照著點。錯3次結束。',time:0}];
+var MECHS={
+catch:{name:'接罐頭',desc:'拖曳接罐頭30秒。小黃瓜不要接！',time:30},
+swat:{name:'揮爪',desc:'點冒出來的目標30秒。鬧鐘不要打！',time:30},
+memory:{name:'罐頭記憶',desc:'記順序，照著點。錯3次結束。',time:0},
+dodge:{name:'閃躲',desc:'拖曳閃小黃瓜30秒。活著就有分，罐頭加分！',time:30},
+rhythm:{name:'踩節奏',desc:'圈圈縮到罐頭上就點！30秒跟拍子跳！',time:30},
+push:{name:'推倒架子',desc:'點罐頭推下架，連鎖倒更多！30秒！',time:30}};
+var VERB=[[/memory|detective|escape|love|puzzle|spot-diff|quiz|maze|sokoban|cataract|ear-locate/,'memory'],
+[/dance|music|mv|sound/,'rhythm'],
+[/knock|beyblade|sumo|fight|breakout|can-tower|catlitter|capitalist/,'push'],
+[/dodge|runner|run3d|racing|courier|peace|hook|mouse|world|phaser|fishing/,'dodge'],
+[/whack|big-eater|kitchen|live-eat|seagull|feeding/,'swat']];
+function mechOf(g){for(var i=0;i<VERB.length;i++)if(VERB[i][0].test(g.href))return VERB[i][1];return 'catch'}
 function taipeiDate(d){return new Date((d||Date.now())+8*3600*1000).toISOString().slice(0,10)}
-var DATE=taipeiDate();
+var TODAY=taipeiDate();
+var DATE=TODAY,VS=null;
+(function(){var q=new URLSearchParams(location.search);
+ var vs=q.get('vs'),sc=+q.get('score'),nm=(q.get('name')||'朋友').slice(0,12);
+ if(vs&&/^\d{4}-\d{2}-\d{2}$/.test(vs)&&sc>0){
+  var diff=(new Date(TODAY)-new Date(vs))/86400000;
+  if(diff>=0&&diff<=14){DATE=vs;VS={score:sc,name:nm,date:vs}}}})();
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function rng(seed){var a=seed;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffled(arr,seed){var r=rng(seed),a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 var picks=shuffled(CATALOGUE,hash('street:'+DATE)).slice(0,3);
+var stageMech=picks.map(mechOf);
+(function(){var order=['catch','swat','memory','dodge','rhythm','push'];
+ for(var i=1;i<3;i++)if(stageMech.slice(0,i).indexOf(stageMech[i])>=0)
+  stageMech[i]=order.filter(function(m){return stageMech.indexOf(m)<0})[0]})();
 var duty=shuffled(RESIDENTS.map(function(_,i){return i}),hash('residents:'+DATE)).slice(0,3);
 var store;
 try{store=JSON.parse(localStorage.getItem('jumi-street-v1')||'{}')}catch(e){store={}}
@@ -129,18 +153,20 @@ store.days[DATE]=today;
 function save(){try{localStorage.setItem('jumi-street-v1',JSON.stringify(store))}catch(e){}}
 function starsOf(s){return s>=850?3:s>=600?2:s>=350?1:0}
 function comboBefore(idx){var c=0;for(var i=0;i<idx;i++){var s=today.stages[i];if(s&&s.stars>=2)c++;else c=0}return c}
-function streak(){var n=0,d=new Date(DATE+'T12:00:00Z');if(!(store.days[DATE]&&store.days[DATE].done))d.setUTCDate(d.getUTCDate()-1);
+function streak(){var n=0,d=new Date(TODAY+'T12:00:00Z');if(!(store.days[TODAY]&&store.days[TODAY].done))d.setUTCDate(d.getUTCDate()-1);
  while(true){var k=d.toISOString().slice(0,10);if(store.days[k]&&store.days[k].done){n++;d.setUTCDate(d.getUTCDate()-1)}else break}return n}
 function msg(s){$('msg').textContent=s}
 $('buildings').innerHTML=[70,105,55,90,65,110,60,95,75,100].map(function(h){return '<i style="height:'+h+'px"></i>'}).join('');
-$('dateline').textContent=DATE+'（台北）｜今天從72款抽這3關，全世界同一組';
+$('dateline').textContent=DATE+'（台北）｜'+(DATE===TODAY?'今天':'這天')+'從72款抽這3關，全世界同一組';
+if(VS){var vb=$('vsbanner');vb.style.display='block';
+ vb.textContent='⚔️ '+VS.name+' 挑戰你！'+VS.date+' 同一組3關，他打了 '+VS.score+' 分。贏他！喵！！'}
 function renderRoute(){
  $('hud').textContent='🔥 連續 '+streak()+' 天｜居民 '+Object.keys(store.residents).length+'/24';
  $('route').innerHTML=picks.map(function(g,i){
   var done=today.stages[i],prev=i===0||today.stages[i-1];
   var st=done?'★★★'.slice(0,done.stars)+'☆☆☆'.slice(0,3-done.stars):'☆☆☆';
   return '<article class="stage"><img src="'+MAIN+g.cover+'" alt="'+g.title+' 封面" loading="lazy"><div class="b">'
-  +'<h3>第'+(i+1)+'關｜'+g.title+'</h3><p>'+MECHS[i].name+'：'+MECHS[i].desc+'</p>'
+  +'<h3>第'+(i+1)+'關｜'+g.title+'</h3><p>'+MECHS[stageMech[i]].name+'：'+MECHS[stageMech[i]].desc+'</p>'
   +'<p>值班居民：'+RESIDENTS[duty[i]][0]+'（'+RESIDENTS[duty[i]][1]+'）</p>'
   +'<div class="stars">'+st+(done?' '+done.points+'分 ×'+done.mult.toFixed(1):'')+'</div>'
   +'<button data-stage="'+i+'" '+((done||!prev)?'disabled':'')+'>'+(done?'打完了 ✓':prev?'開打！喵':'先打上一關')+'</button>'
@@ -156,7 +182,8 @@ function renderDex(){
   return '<div class="res'+(c?'':' locked')+'"><div class="face" style="background:'+r[3]+'">'+(c?r[0][0]:'?')+'</div>'
   +'<b>'+(c?r[0]:'還沒認識')+'</b><span>'+(c?r[1]+'<br>'+r[2]+'<br>好感 '+c:'打關卡來認識牠')+'</span></div>'}).join('');
 }
-var FORMAL=[['racing','🏎️ 焗米賽車','漂移切彎，追幽靈車',6000],['live-eat','📺 焗米吃播直播間','觀眾投票下一口',8000],['fate-can','🔮 焗米命運罐頭','選罐，送朋友',600],['fight','🥊 焗米拳擊場','六戰打到鬧鐘Boss',4000],['mouse-hunt','🐭 焗米抓老鼠','潛行撲擊，別吵醒牠',3000],['beyblade','🌀 焗米戰鬥陀螺','完美發射，撞出界',4000],['arena-sumo','🏟️ 焗米相撲競技場','推出去就贏',3000],['seagull-fries','🕊️ 焗米與海鷗','守薯條，交朋友',3000],['knock-all','🐾 焗米推倒一切','架上東西全推倒',4000],['daily-can','🥫 焗米今日罐頭','稀有答案得分高',800]];
+var FORMAL=[['racing','🏎️ 焗米賽車','漂移切彎，追幽靈車',6000],['live-eat','📺 焗米吃播直播間','觀眾投票下一口',8000],['fate-can','🔮 焗米命運罐頭','選罐，送朋友',600],['fight','🥊 焗米拳擊場','六戰打到鬧鐘Boss',4000],['mouse-hunt','🐭 焗米抓老鼠','潛行撲擊，別吵醒牠',3000],['beyblade','🌀 焗米戰鬥陀螺','完美發射，撞出界',4000],['arena-sumo','🏟️ 焗米相撲競技場','推出去就贏',3000],['seagull-fries','🕊️ 焗米與海鷗','守薯條，交朋友',3000],['knock-all','🐾 焗米推倒一切','架上東西全推倒',4000],['daily-can','🥫 焗米今日罐頭','稀有答案得分高',800],
+['capitalist','🏭 焗米資本家','壓榨會革命喔',6000],['dance3d','🪩 焗米 3D 跳舞舞台','Fever疊羅漢',8000],['world-tour','🌏 焗米環遊世界 3D','四國吃透透',3000],['kitchen','🍳 焗米廚房','火候擺盤出餐',2500],['love-story','💗 焗米戀愛物語','九種結局',1500],['cataract-quest','👁️ 焗米看不清楚','歪頭找罐頭',1200],['escape-room','🚪 焗米密室逃脫','霧眼看線索',1500],['detective','🔍 焗米推理事務所','誰在說謊',6000],['can-tower','🥫 焗米罐頭塔 3D','疊高別倒',4000],['ear-locate','👂 焗米聽聲辨位','戴耳機聽方向',3000],['hook','🪝 焗米釣鉤大作戰','鉤子搶尾巴',2000],['catlitter','🏰 焗米貓砂大戰','塔防守貓砂',2000],['peace','🛸 焗米和平而來（大概）','和平。真的',2000],['cocoa','🍲 焗米的被爐罐頭湯','療癒煮湯',2000],['breakout','🧱 焗米打磚塊','爪子打磚牆',6000],['can-sokoban','🥫 焗米推罐頭','十關益智',6000]];
 var FORMAL_HREF={'daily-can':'daily-can/?street=1'};
 $('formal').innerHTML=FORMAL.map(function(f){
  return '<a href="'+MAIN+(FORMAL_HREF[f[0]]||('games/'+f[0]+'/?street=1'))+'">'+f[1]+'<span>'+f[2]+'｜及格 '+f[3]+' 分</span></a>'}).join('');
@@ -177,19 +204,24 @@ function renderStamp(){
 var cv=$('cv'),ctx=cv.getContext('2d'),W=800,H=500;
 var stage=-1,mode='',score=0,timeLeft=0,last=0,raf=0,items=[],targets=[],spawnT=0,catX=400,dragX=null,keys={};
 var seq=[],seqStep=0,seqShow=-1,seqTimer=0,lives=3,round=0,flash=-1,flashT=0,floats=[];
+var invuln=0,beatT=0,beatHit=true,shelf=[],wave=0;
 function img(src){var i=new Image();i.src=src;return i}
-var IM={cat:img('assets/jumi-real-body.webp'),can:img('assets/can.png'),gold:img('assets/can-gold.png'),
+var IM={cat:img('assets/jumi-real-sit.webp'),can:img('assets/can.png'),gold:img('assets/can-gold.png'),
 cuke:img('assets/enemy-cucumber.png'),alarm:img('assets/enemy-alarm.png'),paw:img('assets/paw.png')};
 function float(x,y,t,c){floats.push({x:x,y:y,t:t,c:c||'#c25e00',life:1.1})}
 function startStage(i){
- stage=i;mode=['catch','swat','memory'][i];score=0;items=[];targets=[];floats=[];spawnT=0;catX=400;
- timeLeft=MECHS[i].time;lives=3;round=0;seq=[];seqStep=0;
+ stage=i;mode=stageMech[i];score=0;items=[];targets=[];floats=[];spawnT=0;catX=400;
+ timeLeft=MECHS[mode].time;lives=3;round=0;seq=[];seqStep=0;invuln=0;beatT=0;beatHit=true;wave=0;shelf=[];
+ if(mode==='push')newShelf();
  $('playbox').style.display='block';$('end-panel').style.display='none';
- $('playtitle').textContent='第'+(i+1)+'關｜'+picks[i].title+'｜'+MECHS[i].name;
- msg(MECHS[i].desc);$('playbox').scrollIntoView({behavior:'smooth',block:'center'});
+ $('playtitle').textContent='第'+(i+1)+'關｜'+picks[i].title+'｜'+MECHS[stageMech[i]].name;
+ msg(MECHS[stageMech[i]].desc);$('playbox').scrollIntoView({behavior:'smooth',block:'center'});
  if(mode==='memory')nextRound();
  last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
 }
+function newShelf(){wave++;shelf=[];
+ for(var r=0;r<3;r++)for(var c=0;c<6;c++)
+  shelf.push({x:110+c*116,y:110+r*130,gold:Math.random()<0.15,alive:true,vx:0,vy:0,rot:0});}
 function nextRound(){
  round++;seq.push(Math.floor(Math.random()*4));seqStep=0;seqShow=0;seqTimer=0.55;
  msg('記住順序！第'+round+'輪，'+seq.length+'個');
@@ -240,6 +272,32 @@ function update(dt){
    if(!targets.some(function(t){return t.hole===hole}))
     targets.push({hole:hole,life:0.95,type:r<0.14?'gold':r<0.28?'alarm':'can'})}
   targets=targets.filter(function(t){t.life-=dt;return t.life>0});
+ }else if(mode==='dodge'){
+  score+=dt*16;
+  if(keys.ArrowLeft)catX-=560*dt;if(keys.ArrowRight)catX+=560*dt;
+  if(dragX!==null)catX+=(dragX-catX)*Math.min(1,dt*14);
+  catX=Math.max(60,Math.min(W-60,catX));
+  if(invuln>0)invuln-=dt;
+  spawnT-=dt;
+  if(spawnT<=0){spawnT=0.42;var r2=Math.random();
+   items.push({x:50+Math.random()*700,y:-40,vy:300+Math.random()*220,
+    type:r2<0.18?'can':r2<0.24?'gold':'cuke'})}
+  items=items.filter(function(it){
+   it.y+=it.vy*dt;
+   if(it.y>H-150&&it.y<H-60&&Math.abs(it.x-catX)<62){
+    if(it.type==='cuke'){if(invuln<=0){score=Math.max(0,score-70);invuln=1;
+      float(it.x,it.y-30,'小黃瓜！-70','#4a7c2f')} }
+    else{var p2=it.type==='gold'?90:60;score+=p2;float(it.x,it.y-30,'+'+p2)}
+    return false}
+   return it.y<H+50});
+ }else if(mode==='rhythm'){
+  beatT+=dt;
+  if(beatT>=0.75){if(!beatHit)float(400,150,'漏拍…','#999');
+   beatT-=0.75;beatHit=false}
+ }else if(mode==='push'){
+  shelf.forEach(function(c){if(!c.alive&&c.vy!==0){c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=900*dt;c.rot+=dt*7}});
+  if(shelf.length&&shelf.every(function(c){return !c.alive})){
+   score+=150;float(400,80,'全倒！+150','#23706b');newShelf()}
  }else if(mode==='memory'){
   if(seqShow>=0){seqTimer-=dt;
    if(seqTimer<=0){seqShow++;seqTimer=0.55;
@@ -253,7 +311,7 @@ function bg(){
  [90,150,70,120,85,140,75,110].forEach(function(h,i){ctx.fillRect(i*102+4,H-h-58,92,h)});
  ctx.fillStyle='#e8b06a';ctx.fillRect(0,H-58,W,58);
  ctx.fillStyle='#3a2a1a';ctx.font='900 24px system-ui';ctx.textAlign='left';
- ctx.fillText('分數 '+score,18,36);
+ ctx.fillText('分數 '+Math.floor(score),18,36);
  ctx.textAlign='right';
  ctx.fillText(mode==='memory'?('第'+round+'輪｜命 '+lives):('⏱ '+Math.ceil(Math.max(0,timeLeft))),W-18,36);
 }
@@ -262,7 +320,7 @@ function draw(){
  if(mode==='catch'){
   items.forEach(function(it){var im=it.type==='gold'?IM.gold:it.type==='cuke'?IM.cuke:IM.can;
    ctx.drawImage(im,it.x-34,it.y-34,68,68)});
-  ctx.drawImage(IM.cat,catX-70,H-190,140,140);
+  ctx.drawImage(IM.cat,catX-62,H-215,124,190);
   ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.ellipse(catX,H-52,82,20,0,0,7);ctx.fill();
  }else if(mode==='swat'){
   for(var i=0;i<9;i++){var x=170+(i%3)*230,y=130+Math.floor(i/3)*140;
@@ -270,6 +328,26 @@ function draw(){
    var t=targets.filter(function(t){return t.hole===i})[0];
    if(t){var im=t.type==='gold'?IM.gold:t.type==='alarm'?IM.alarm:IM.can;
     var s=92*Math.min(1,t.life*3);ctx.drawImage(im,x-s/2,y-s/2,s,s)}}
+ }else if(mode==='dodge'){
+  items.forEach(function(it){var im=it.type==='gold'?IM.gold:it.type==='cuke'?IM.cuke:IM.can;
+   ctx.drawImage(im,it.x-34,it.y-34,68,68)});
+  if(invuln<=0||Math.floor(invuln*10)%2===0)ctx.drawImage(IM.cat,catX-62,H-215,124,190);
+ }else if(mode==='rhythm'){
+  var ph=beatT/0.75,ring=170-ph*105;
+  ctx.strokeStyle=beatHit?'#3aa6a0':'#e05252';ctx.lineWidth=8;
+  ctx.beginPath();ctx.arc(400,250,Math.max(62,ring),0,7);ctx.stroke();
+  ctx.strokeStyle='#f39c3c';ctx.lineWidth=5;
+  ctx.beginPath();ctx.arc(400,250,65,0,7);ctx.stroke();
+  ctx.drawImage(IM.can,352,202,96,96);
+  ctx.drawImage(IM.cat,90,H-230,110,168);
+  ctx.fillStyle='#3a2a1a';ctx.font='900 24px system-ui';ctx.textAlign='center';
+  ctx.fillText('圈圈碰到橘圈就點！',400,440);
+ }else if(mode==='push'){
+  for(var r3=0;r3<3;r3++){ctx.fillStyle='#a9744f';ctx.fillRect(50,150+r3*130,700,14)}
+  shelf.forEach(function(c){if(c.y>H+80)return;
+   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);
+   ctx.drawImage(c.gold?IM.gold:IM.can,-36,-40,72,72);ctx.restore()});
+  ctx.drawImage(IM.cat,668,H-190,104,159);
  }else if(mode==='memory'){
   var cols=['#f39c3c','#3aa6a0','#e86a92','#7c6aae'],names=['罐頭','魚','花','月亮'];
   for(var i=0;i<4;i++){var x=130+(i%2)*290,y=95+Math.floor(i/2)*185;
@@ -285,7 +363,22 @@ function draw(){
 function pos(e){var r=cv.getBoundingClientRect();var p=e.touches?e.touches[0]:e;
  return{x:(p.clientX-r.left)*W/r.width,y:(p.clientY-r.top)*H/r.height}}
 cv.addEventListener('pointerdown',function(e){var p=pos(e);
- if(mode==='catch')dragX=p.x;
+ if(mode==='catch'||mode==='dodge')dragX=p.x;
+ else if(mode==='rhythm'){
+  if(!beatHit){var off=Math.abs(beatT-0.75);
+   if(off<=0.12){score+=50;beatHit=true;float(400,150,'完美！+50','#23706b')}
+   else if(off<=0.28){score+=25;beatHit=true;float(400,150,'好！+25')}
+   else float(p.x,p.y,'太早…','#999')}}
+ else if(mode==='push'){
+  var hitC=null;
+  shelf.forEach(function(c){if(c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<58)hitC=c});
+  if(hitC){var queue=[hitC],seen={};
+   while(queue.length){var c2=queue.shift();if(seen[shelf.indexOf(c2)])continue;
+    seen[shelf.indexOf(c2)]=1;c2.alive=false;
+    c2.vx=(Math.random()-0.5)*260;c2.vy=-260-Math.random()*160;
+    var pts=c2.gold?110:50;score+=pts;float(c2.x,c2.y-46,'推！+'+pts);
+    shelf.forEach(function(n){if(n.alive&&Math.abs(n.x-c2.x)<=116&&Math.abs(n.y-c2.y)<=130&&Math.random()<0.42)queue.push(n)})}}
+  else float(p.x,p.y,'推空氣','#999')}
  else if(mode==='swat'){
   var hit=false;
   targets=targets.filter(function(t){var x=170+(t.hole%3)*230,y=130+Math.floor(t.hole/3)*140;
@@ -304,7 +397,7 @@ cv.addEventListener('pointerdown',function(e){var p=pos(e);
    if(lives<=0){draw();finishStage(score);return}
    seqStep=0;seqShow=0;seqTimer=0.55;msg('再看一次順序')}}
 });
-cv.addEventListener('pointermove',function(e){if(mode==='catch'&&dragX!==null)dragX=pos(e).x});
+cv.addEventListener('pointermove',function(e){if((mode==='catch'||mode==='dodge')&&dragX!==null)dragX=pos(e).x});
 addEventListener('pointerup',function(){dragX=null});
 addEventListener('keydown',function(e){keys[e.key]=true});
 addEventListener('keyup',function(e){keys[e.key]=false});
@@ -314,6 +407,8 @@ function showEnd(){
  var stars=today.stages.reduce(function(a,s){return a+s.stars},0);
  $('end-line').textContent='總星 '+stars+'/9｜連續 '+streak()+' 天｜居民 '+Object.keys(store.residents).length+'/24。朋友變多了。喵。';
  $('nick').value=localStorage.getItem('jumi-nick')||'';
+ if(VS)$('vsresult').textContent=today.total>VS.score?'🎉 你贏了 '+VS.name+'！'+today.total+' > '+VS.score+'。喵！！'
+  :today.total===VS.score?'平手！再戰一條街！':'輸給 '+VS.name+' 了（'+VS.score+'分）。明天雪恥！喵！';
  loadBoard();
 }
 function loadBoard(){
@@ -335,8 +430,12 @@ $('submit').onclick=function(){
 function shareText(){
  var stars=today.stages.map(function(s){return '★'.repeat(s.stars)}).join(' ');
  return '喵！！焗米大街 '+DATE+'\n'+picks.map(function(g){return g.title}).join(' → ')
- +'\n'+stars+'｜'+today.total+'分｜連續'+streak()+'天\n來戰：https://jumi-street.pages.dev/';
+ +'\n'+stars+'｜'+today.total+'分｜連續'+streak()+'天\n來戰：'+vsLink();
 }
+function vsLink(){var name=localStorage.getItem('jumi-nick')||'焗米的朋友';
+ return 'https://jumi-street.pages.dev/?vs='+DATE+'&score='+today.total+'&name='+encodeURIComponent(name)}
+$('vscopy').onclick=function(){
+ navigator.clipboard.writeText(vsLink()).then(function(){msg('挑戰連結複製好了。丟給朋友！喵！')});};
 $('copy').onclick=function(){
  navigator.clipboard.writeText(shareText()).then(function(){msg('戰帖複製好了。去曬。')});
 };
@@ -379,16 +478,17 @@ function finishCard(c,x){
 
 /* ===== 可走大街：店面 + 居民NPC ===== */
 (function(){
-var sc=$('street'),sx=sc.getContext('2d'),SW=960,SH=420,WORLD=3500;
+var sc=$('street'),sx=sc.getContext('2d'),SW=960,SH=420,WORLD=9600;
 var player={x:260,vx:0,face:1,bob:0},cam=0,keysS={},dragS=null,talkUntil=0;
-var bodyImg=img('assets/jumi-real-body.webp');
-var npcImgs=['customer-rabbit.png','customer-dog.png','customer-pig.png','customer-penguin.png','seagull.png','mouse.png'].map(function(f){return img('assets/'+f)});
+var bodyImg=img('assets/jumi-real-sit.webp');
+var npcImgs={11:'customer-rabbit.png',12:'seagull.png',13:'mouse.png',14:'enemy-lemon.png',15:'enemy-alarm.png',16:'enemy-box.png',17:'enemy-laser.png',18:'enemy-slipper.png',19:'enemy-hairdryer.png',20:'enemy-broom.png',22:'enemy-toaster.png',23:'enemy-fly.png'};
+Object.keys(npcImgs).forEach(function(k){npcImgs[k]=img('assets/'+npcImgs[k])});
 var SHOPS=[];
 picks.forEach(function(g,i){SHOPS.push({x:420+i*560,title:g.title,sub:'今日第'+(i+1)+'關',stage:i,color:['#e86a92','#3aa6a0','#7c6aae'][i]})});
-FORMAL.slice(0,7).forEach(function(f,i){SHOPS.push({x:700+((i+3)%5)*560+((i>=5)?280:0),title:f[1],sub:'正式挑戰',formal:f,color:['#f39c3c','#e05252','#5b8e7d','#d9a441','#6a8eae','#c25e00','#23706b'][i],row:i>=5?1:0})});
+FORMAL.forEach(function(f,i){SHOPS.push({x:2150+i*300,title:f[1],sub:'正式挑戰',formal:f,color:['#f39c3c','#e05252','#5b8e7d','#d9a441','#6a8eae','#c25e00','#23706b'][i%7],row:i%2})});
 SHOPS.sort(function(a,b){return a.x-b.x});
-var npcs=RESIDENTS.slice(0,14).map(function(r,i){
- return {r:r,x:180+i*205+((i*73)%90),dir:i%2?1:-1,speed:14+(i%4)*7,phase:i*1.7,img:i%3===0?npcImgs[i%npcImgs.length]:null}});
+var npcs=RESIDENTS.map(function(r,i){
+ return {r:r,x:180+i*385+((i*73)%120),dir:i%2?1:-1,speed:14+(i%4)*7,phase:i*1.7,img:npcImgs[i]||null}});
 function talk(t){$('talk').textContent=t;talkUntil=performance.now()+4200}
 function nearestShop(){var best=null,bd=1e9;SHOPS.forEach(function(sh){var d=Math.abs(sh.x-player.x);if(d<bd){bd=d;best=sh}});return bd<150?best:null}
 function enter(){
@@ -485,7 +585,7 @@ function frame(now){
  var px=player.x-cam,py=SH-92+Math.abs(Math.sin(player.bob))*7;
  sx.fillStyle='rgba(74,44,16,.25)';sx.beginPath();sx.ellipse(px,SH-56,52,10,0,0,7);sx.fill();
  sx.save();sx.translate(px,py);sx.scale(player.face,1);sx.rotate(Math.sin(player.bob)*.05);
- if(bodyImg.naturalWidth)sx.drawImage(bodyImg,-88,-162,176,172);
+ if(bodyImg.naturalWidth)sx.drawImage(bodyImg,-62,-196,124,196);
  sx.restore();
  sx.fillStyle='#c25e00';sx.font='900 16px system-ui';sx.textAlign='center';sx.fillText('焗米（本人）',px,SH-30);
  var near=nearestShop();
@@ -500,7 +600,38 @@ requestAnimationFrame(frame);
 window.__streetScene={player:player,shops:SHOPS,npcs:npcs,enter:enter};
 })();
 
-renderRoute();renderDex();renderStamp();
+/* 週賽季 */
+function weekOf(ds){var d=new Date(ds+'T12:00:00Z');var day=(d.getUTCDay()+6)%7;
+ var mon=new Date(d);mon.setUTCDate(d.getUTCDate()-day);
+ var thu=new Date(mon);thu.setUTCDate(mon.getUTCDate()+3);
+ var y=thu.getUTCFullYear();
+ var jan4=new Date(Date.UTC(y,0,4));
+ var wk=1+Math.round(((thu-jan4)/86400000-3+((jan4.getUTCDay()+6)%7))/7);
+ return{id:y+'-W'+String(wk).padStart(2,'0'),mon:mon}}
+function weekTotal(){var w=weekOf(TODAY),sum=0,days=0;
+ for(var i=0;i<7;i++){var d=new Date(w.mon);d.setUTCDate(w.mon.getUTCDate()+i);
+  var k=d.toISOString().slice(0,10),rec=store.days[k];
+  if(rec&&rec.done){sum+=rec.total;days++}}
+ return{week:w,sum:sum,days:days}}
+function renderWeek(){var r=weekTotal();
+ $('weekid').textContent=r.week.id;
+ $('weektotal').textContent=r.sum;
+ $('weekline').textContent='本週打完 '+r.days+'/7 天。天天來，分數自己長大。喵。';
+ fetch(MAIN+'api/scores?game=street-week-'+r.week.id).then(function(x){return x.json()}).then(function(d){
+  var list=(d&&d.scores)||[];
+  $('weekboard').innerHTML='<b>本週大街榜</b>'+(list.length?list.slice(0,10).map(function(s2,i){
+   return '<div><span>'+(i+1)+'. '+String(s2.name).replace(/[<>&]/g,'')+'</span><span>'+s2.score+'</span></div>'}).join('')
+   :'<div>還沒人上週榜。第一名等你。</div>');
+ }).catch(function(){$('weekboard').innerHTML='週榜連不上。'});}
+$('weeksubmit').onclick=function(){var r=weekTotal();
+ if(!r.sum){msg('本週還沒分。先打今天3關！');return}
+ var name=localStorage.getItem('jumi-nick')||'路過的貓';
+ $('weeksubmit').disabled=true;
+ fetch(MAIN+'api/scores',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({game:'street-week-'+r.week.id,name:name,score:r.sum})})
+ .then(function(x){return x.json()}).then(function(){msg('週分上榜了！喵！！');renderWeek()})
+ .catch(function(){msg('週榜上傳失敗。等下再試。');$('weeksubmit').disabled=false});};
+renderRoute();renderDex();renderStamp();renderWeek();
 if(/[?&]test=1/.test(location.search)){
  window.__street={date:DATE,picks:picks,duty:duty,today:function(){return today},
   finish:function(i,pts){stage=i;finishStage(pts)},start:startStage};
