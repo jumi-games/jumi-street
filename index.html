@@ -8,6 +8,8 @@
 <meta property="og:description" content="喵！！今天3關。打完交朋友。來戰。">
 <meta property="og:url" content="https://jumi-street.pages.dev/">
 <meta name="theme-color" content="#ff9a5c">
+<link rel="icon" href="assets/jumi-real-head.webp">
+<meta property="og:image" content="https://jumi-street.pages.dev/assets/jumi-real-head.webp">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#3a2a1a;background:linear-gradient(180deg,#ffd9ae,#fff3df 55%,#ffe9d2);min-height:100vh}
@@ -18,7 +20,7 @@ body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-seri
 .buildings{position:absolute;inset:auto 0 0 0;height:110px;display:flex;align-items:flex-end;gap:6px;opacity:.35;pointer-events:none}
 .buildings i{flex:1;background:linear-gradient(180deg,#f39c3c,#c25e00);border-radius:10px 10px 0 0}
 .hero h1,.hero .lede,.hero .sub{position:relative;z-index:1}
-.hero img.cat{width:150px;height:150px;object-fit:contain;position:relative;filter:drop-shadow(0 10px 14px rgba(160,90,20,.35))}
+.hero img.cat{width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#fff8ec,#ffd9ae);border:4px solid #f39c3c;object-fit:contain;position:relative;filter:drop-shadow(0 10px 14px rgba(160,90,20,.35))}
 h1{font-size:44px;margin:2px 0}.lede{font-weight:800;line-height:1.7;margin:4px 0}
 #msg{font-size:20px;font-weight:900;color:#c25e00;min-height:1.5em;text-align:center}
 .route{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
@@ -49,15 +51,25 @@ h2{margin:26px 0 6px}.sub{color:#8a5a2b;font-weight:700;margin:0 0 10px}
 input#nick{min-height:48px;border-radius:12px;border:2px solid #ffb347;font-size:16px;text-align:center;font-family:inherit;padding:8px}
 footer{text-align:center;margin-top:34px;font-weight:800}
 footer a{color:#a85a00}
-@media(max-width:640px){.route{grid-template-columns:1fr}.stage img{height:150px}h1{font-size:36px}}
+#streetbox{margin:10px 0 4px}
+canvas#street{width:100%;aspect-ratio:16/7;border:4px solid #4a2c10;border-radius:20px;touch-action:none;background:#ffd9ae;box-shadow:6px 6px 0 rgba(74,44,16,.85);display:block}
+.streetctl{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+.streetctl button{min-width:64px}
+#talk{min-height:1.6em;text-align:center;font-weight:900;color:#23706b;font-size:18px}
+@media(max-width:640px){canvas#street{aspect-ratio:4/3}{.route{grid-template-columns:1fr}.stage img{height:150px}h1{font-size:36px}}
 </style></head><body><div class="wrap">
 <div class="top"><div class="logo">焗米遊戲公司<small>JUMI GAMES</small></div><div class="pill" id="hud">🔥 連續 0 天</div></div>
 <header class="hero"><div class="buildings" id="buildings"></div>
-<img class="cat" src="assets/jumi-tilt.png" alt="焗米歪頭，一隻眼睛霧霧的">
+<img class="cat" src="assets/jumi-real-head.webp" alt="焗米本人，一隻深色眼、一隻霧霧的淺藍白內障眼">
 <h1>🏮 焗米大街</h1>
 <p class="lede">每天3關。連打連擊。交朋友。分罐頭。<br>無廣告。無付費牆。陪我走一遍嘛。</p>
 <div id="dateline" class="sub"></div></header>
 <div id="msg">喵！！今天的街開了！</div>
+<section id="streetbox" aria-label="可走的焗米大街">
+<canvas id="street" width="960" height="420" aria-label="焗米大街場景：左右移動，進店打關卡，跟居民聊天"></canvas>
+<div id="talk">← → 走大街。靠近店按「進店」。居民會跟你喵。</div>
+<div class="streetctl"><button id="sleft" class="ghost" aria-label="往左走">◀</button><button id="senter">進店！喵</button><button id="sright" class="ghost" aria-label="往右走">▶</button></div>
+</section>
 <section class="route" id="route" aria-label="今日3關"></section>
 <section id="playbox">
 <div id="playtitle" style="font-weight:900;font-size:20px"></div>
@@ -144,9 +156,10 @@ function renderDex(){
   return '<div class="res'+(c?'':' locked')+'"><div class="face" style="background:'+r[3]+'">'+(c?r[0][0]:'?')+'</div>'
   +'<b>'+(c?r[0]:'還沒認識')+'</b><span>'+(c?r[1]+'<br>'+r[2]+'<br>好感 '+c:'打關卡來認識牠')+'</span></div>'}).join('');
 }
-var FORMAL=[['seagull-fries','焗米與海鷗','守薯條，交朋友',3000],['knock-all','焗米推倒一切','架上東西全推倒',4000],['fate-can','焗米命運罐頭','選罐，送朋友',600]];
+var FORMAL=[['racing','🏎️ 焗米賽車','漂移切彎，追幽靈車',6000],['live-eat','📺 焗米吃播直播間','觀眾投票下一口',8000],['fate-can','🔮 焗米命運罐頭','選罐，送朋友',600],['fight','🥊 焗米拳擊場','六戰打到鬧鐘Boss',4000],['mouse-hunt','🐭 焗米抓老鼠','潛行撲擊，別吵醒牠',3000],['beyblade','🌀 焗米戰鬥陀螺','完美發射，撞出界',4000],['arena-sumo','🏟️ 焗米相撲競技場','推出去就贏',3000],['seagull-fries','🕊️ 焗米與海鷗','守薯條，交朋友',3000],['knock-all','🐾 焗米推倒一切','架上東西全推倒',4000],['daily-can','🥫 焗米今日罐頭','稀有答案得分高',800]];
+var FORMAL_HREF={'daily-can':'daily-can/?street=1'};
 $('formal').innerHTML=FORMAL.map(function(f){
- return '<a href="'+MAIN+'games/'+f[0]+'/?street=1">'+f[1]+'<span>'+f[2]+'｜及格 '+f[3]+' 分</span></a>'}).join('');
+ return '<a href="'+MAIN+(FORMAL_HREF[f[0]]||('games/'+f[0]+'/?street=1'))+'">'+f[1]+'<span>'+f[2]+'｜及格 '+f[3]+' 分</span></a>'}).join('');
 (function report(){
  var m=location.search.match(/[?&]report=([^&]+)/);if(!m)return;
  var p=decodeURIComponent(m[1]).split(':');
@@ -165,7 +178,7 @@ var cv=$('cv'),ctx=cv.getContext('2d'),W=800,H=500;
 var stage=-1,mode='',score=0,timeLeft=0,last=0,raf=0,items=[],targets=[],spawnT=0,catX=400,dragX=null,keys={};
 var seq=[],seqStep=0,seqShow=-1,seqTimer=0,lives=3,round=0,flash=-1,flashT=0,floats=[];
 function img(src){var i=new Image();i.src=src;return i}
-var IM={cat:img('assets/jumi-hungry.png'),can:img('assets/can.png'),gold:img('assets/can-gold.png'),
+var IM={cat:img('assets/jumi-real-body.webp'),can:img('assets/can.png'),gold:img('assets/can-gold.png'),
 cuke:img('assets/enemy-cucumber.png'),alarm:img('assets/enemy-alarm.png'),paw:img('assets/paw.png')};
 function float(x,y,t,c){floats.push({x:x,y:y,t:t,c:c||'#c25e00',life:1.1})}
 function startStage(i){
@@ -363,6 +376,130 @@ function finishCard(c,x){
   msg('戰帖卡好了。去曬。喵！');
  });
 }
+
+/* ===== 可走大街：店面 + 居民NPC ===== */
+(function(){
+var sc=$('street'),sx=sc.getContext('2d'),SW=960,SH=420,WORLD=3500;
+var player={x:260,vx:0,face:1,bob:0},cam=0,keysS={},dragS=null,talkUntil=0;
+var bodyImg=img('assets/jumi-real-dance.webp');
+var npcImgs=['customer-rabbit.png','customer-dog.png','customer-pig.png','customer-penguin.png','seagull.png','mouse.png'].map(function(f){return img('assets/'+f)});
+var SHOPS=[];
+picks.forEach(function(g,i){SHOPS.push({x:420+i*560,title:g.title,sub:'今日第'+(i+1)+'關',stage:i,color:['#e86a92','#3aa6a0','#7c6aae'][i]})});
+FORMAL.slice(0,7).forEach(function(f,i){SHOPS.push({x:700+((i+3)%5)*560+((i>=5)?280:0),title:f[1],sub:'正式挑戰',formal:f,color:['#f39c3c','#e05252','#5b8e7d','#d9a441','#6a8eae','#c25e00','#23706b'][i],row:i>=5?1:0})});
+SHOPS.sort(function(a,b){return a.x-b.x});
+var npcs=RESIDENTS.slice(0,14).map(function(r,i){
+ return {r:r,x:180+i*205+((i*73)%90),dir:i%2?1:-1,speed:14+(i%4)*7,phase:i*1.7,img:i%3===0?npcImgs[i%npcImgs.length]:null}});
+function talk(t){$('talk').textContent=t;talkUntil=performance.now()+4200}
+function nearestShop(){var best=null,bd=1e9;SHOPS.forEach(function(sh){var d=Math.abs(sh.x-player.x);if(d<bd){bd=d;best=sh}});return bd<150?best:null}
+function enter(){
+ var sh=nearestShop();
+ if(!sh){talk('這裡沒店。往燈籠亮的地方走。喵。');return}
+ if(sh.stage!==undefined){
+  var i=sh.stage;
+  if(today.stages[i]){talk('這關打完了。去下一家。朋友在等。');return}
+  if(i>0&&!today.stages[i-1]){talk('先打上一關。順序不能跳。喵！');return}
+  talk('進店！'+sh.title);startStage(i);return;
+ }
+ talk('去正式挑戰：'+sh.title+'。打完回來蓋印章！');
+ location.href=MAIN+(FORMAL_HREF[sh.formal[0]]||('games/'+sh.formal[0]+'/?street=1'));
+}
+$('senter').onclick=enter;
+function hold(id,key){var el=$(id);
+ el.addEventListener('pointerdown',function(e){e.preventDefault();keysS[key]=true});
+ ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){keysS[key]=false})});}
+hold('sleft','L');hold('sright','R');
+addEventListener('keydown',function(e){
+ if(e.key==='ArrowLeft'||e.key==='a')keysS.L=true;
+ if(e.key==='ArrowRight'||e.key==='d')keysS.R=true;
+ if((e.key==='Enter'||e.key==='e')&&document.activeElement===document.body)enter();});
+addEventListener('keyup',function(e){
+ if(e.key==='ArrowLeft'||e.key==='a')keysS.L=false;
+ if(e.key==='ArrowRight'||e.key==='d')keysS.R=false;});
+function spos(e){var r=sc.getBoundingClientRect();return (e.clientX-r.left)*SW/r.width}
+sc.addEventListener('pointerdown',function(e){dragS=spos(e)});
+sc.addEventListener('pointermove',function(e){if(dragS!==null)dragS=spos(e)});
+addEventListener('pointerup',function(){dragS=null});
+sc.addEventListener('dblclick',enter);
+var lastS=performance.now(),greeted={};
+function drawShop(sh,t){
+ var x=sh.x-cam,y=SH-118,w=230,h=190-(sh.row?26:0);
+ if(x<-280||x>SW+280)return;
+ sx.fillStyle='rgba(74,44,16,.18)';sx.beginPath();sx.ellipse(x,SH-104,w*.58,14,0,0,7);sx.fill();
+ sx.fillStyle='#fff6e3';sx.strokeStyle='#4a2c10';sx.lineWidth=4;
+ sx.beginPath();sx.roundRect(x-w/2,y-h,w,h,12);sx.fill();sx.stroke();
+ sx.fillStyle=sh.color;sx.beginPath();sx.roundRect(x-w/2-14,y-h-34,w+28,44,14);sx.fill();sx.stroke();
+ sx.fillStyle='rgba(255,255,255,.85)';
+ for(var i=0;i<6;i++)sx.fillRect(x-w/2-14+i*(w+28)/6,y-h-34,(w+28)/12,44);
+ sx.fillStyle='#3a2a1a';sx.font='900 19px system-ui';sx.textAlign='center';
+ sx.fillText(sh.title.replace(/^\S+\s/,''),x,y-h+38);
+ sx.font='800 15px system-ui';sx.fillStyle=sh.stage!==undefined?'#c25e00':'#23706b';
+ sx.fillText(sh.sub+(sh.stage!==undefined?(today.stages[sh.stage]?' ✓ 打完':' 🏮 今日'):' ⚔️ 蓋印章'),x,y-h+62);
+ sx.fillStyle='#7a4a21';sx.beginPath();sx.roundRect(x-34,y-92,68,92,10);sx.fill();
+ sx.fillStyle='#ffd166';sx.beginPath();sx.arc(x+20,y-46,5,0,7);sx.fill();
+ sx.fillStyle='rgba(255,209,102,.9)';sx.fillRect(x-w/2+18,y-120,52,44);sx.fillRect(x+w/2-70,y-120,52,44);
+ sx.strokeStyle='#4a2c10';sx.lineWidth=3;sx.strokeRect(x-w/2+18,y-120,52,44);sx.strokeRect(x+w/2-70,y-120,52,44);
+ var ly=y-h-58+Math.sin(t*2+sh.x)*4;
+ sx.strokeStyle='#4a2c10';sx.beginPath();sx.moveTo(x,ly-24);sx.lineTo(x,ly-12);sx.stroke();
+ sx.fillStyle=sh.stage!==undefined&&!today.stages[sh.stage]?'#ff5a3c':'#ffb347';
+ sx.beginPath();sx.ellipse(x,ly,17,21,0,0,7);sx.fill();sx.stroke();
+ sx.fillStyle='#fff';sx.font='900 16px system-ui';sx.fillText('喵',x,ly+6);
+}
+function frame(now){
+ var dt=Math.min(.05,(now-lastS)/1000);lastS=now;var t=now/1000;
+ var move=(keysS.R?1:0)-(keysS.L?1:0);
+ if(dragS!==null){var target=cam+dragS;var d=target-player.x;if(Math.abs(d)>24)move=d>0?1:-1}
+ player.vx+=((move*300)-player.vx)*Math.min(1,dt*10);
+ player.x=Math.max(70,Math.min(WORLD-70,player.x+player.vx*dt));
+ if(Math.abs(player.vx)>20){player.face=player.vx>0?1:-1;player.bob+=dt*11}
+ cam=Math.max(0,Math.min(WORLD-SW,player.x-SW/2));
+ npcs.forEach(function(n){n.x+=n.dir*n.speed*dt;
+  if(n.x<90||n.x>WORLD-90)n.dir*=-1;
+  if(Math.abs(n.x-player.x)<95&&!greeted[n.r[0]]){
+   greeted[n.r[0]]=1;setTimeout(function(){delete greeted[n.r[0]]},9000);
+   var known=store.residents[RESIDENTS.indexOf(n.r)];
+   talk(n.r[0]+'（'+n.r[1]+'）：「'+n.r[2]+'。」'+(known?' 好感 '+known+'。朋友！':' 打關卡來認識我嘛。'));}});
+ var g=sx.createLinearGradient(0,0,0,SH);g.addColorStop(0,'#8ec9e8');g.addColorStop(.55,'#ffd9ae');g.addColorStop(1,'#ffe9d2');
+ sx.fillStyle=g;sx.fillRect(0,0,SW,SH);
+ sx.fillStyle='#fff3b0';sx.beginPath();sx.arc(SW-130-(cam*.05%60),72,38,0,7);sx.fill();
+ sx.fillStyle='rgba(255,255,255,.85)';
+ for(var i=0;i<5;i++){var cx=((i*340-cam*.25)%(SW+260)+SW+260)%(SW+260)-130;
+  sx.beginPath();sx.ellipse(cx,58+(i%3)*26,58,17,0,0,7);sx.ellipse(cx+38,50+(i%3)*26,40,14,0,0,7);sx.fill()}
+ sx.fillStyle='rgba(160,110,70,.35)';
+ for(var i=0;i<12;i++){var bx=i*270-(cam*.45%270);sx.fillRect(bx,150+(i%4)*18,190,170)}
+ SHOPS.forEach(function(sh){drawShop(sh,t)});
+ sx.fillStyle='#c98d54';sx.fillRect(0,SH-118,SW,118);
+ sx.fillStyle='#a9744f';sx.fillRect(0,SH-118,SW,10);
+ sx.strokeStyle='rgba(255,246,227,.55)';sx.lineWidth=5;sx.setLineDash([34,26]);sx.lineDashOffset=-cam;
+ sx.beginPath();sx.moveTo(0,SH-52);sx.lineTo(SW,SH-52);sx.stroke();sx.setLineDash([]);
+ sx.strokeStyle='rgba(74,44,16,.5)';sx.lineWidth=3;sx.beginPath();
+ for(var x=-(cam%90);x<SW;x+=90){sx.moveTo(x,SH-118);sx.lineTo(x-26,SH)}sx.stroke();
+ npcs.forEach(function(n){var x=n.x-cam;if(x<-90||x>SW+90)return;
+  var y=SH-96+Math.sin(t*3+n.phase)*3;
+  sx.fillStyle='rgba(74,44,16,.2)';sx.beginPath();sx.ellipse(x,SH-58,34,8,0,0,7);sx.fill();
+  if(n.img&&n.img.naturalWidth){sx.drawImage(n.img,x-38,y-62,76,76)}
+  else{sx.fillStyle=n.r[3];sx.beginPath();sx.arc(x,y-28,30,0,7);sx.fill();
+   sx.beginPath();sx.moveTo(x-24,y-48);sx.lineTo(x-16,y-72);sx.lineTo(x-4,y-54);
+   sx.moveTo(x+24,y-48);sx.lineTo(x+16,y-72);sx.lineTo(x+4,y-54);sx.fill();
+   sx.fillStyle='#fff';sx.font='900 24px system-ui';sx.textAlign='center';sx.fillText(n.r[0][0],x,y-19)}
+  sx.fillStyle='#3a2a1a';sx.font='800 14px system-ui';sx.textAlign='center';sx.fillText(n.r[0],x,SH-38);});
+ var px=player.x-cam,py=SH-92+Math.abs(Math.sin(player.bob))*7;
+ sx.fillStyle='rgba(74,44,16,.25)';sx.beginPath();sx.ellipse(px,SH-56,52,10,0,0,7);sx.fill();
+ sx.save();sx.translate(px,py);sx.scale(player.face,1);sx.rotate(Math.sin(player.bob)*.05);
+ if(bodyImg.naturalWidth)sx.drawImage(bodyImg,-68,-138,136,136);
+ sx.restore();
+ sx.fillStyle='#c25e00';sx.font='900 16px system-ui';sx.textAlign='center';sx.fillText('焗米（本人）',px,SH-30);
+ var near=nearestShop();
+ if(near&&performance.now()>talkUntil)
+  $('talk').textContent='到了：'+near.title+'。按「進店」！喵！';
+ sx.fillStyle='rgba(58,42,26,.75)';sx.beginPath();sx.roundRect(12,12,252,34,17);sx.fill();
+ sx.fillStyle='#fff';sx.font='900 16px system-ui';sx.textAlign='left';
+ sx.fillText('🏮 大街 '+Math.round(player.x/WORLD*100)+'%｜店 '+SHOPS.length+' 家',24,34);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__streetScene={player:player,shops:SHOPS,npcs:npcs,enter:enter};
+})();
+
 renderRoute();renderDex();renderStamp();
 if(/[?&]test=1/.test(location.search)){
  window.__street={date:DATE,picks:picks,duty:duty,today:function(){return today},
