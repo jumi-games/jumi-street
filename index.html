@@ -60,7 +60,7 @@ canvas#street{width:100%;aspect-ratio:16/7;border:4px solid #4a2c10;border-radiu
 </style></head><body><div class="wrap">
 <div class="top"><div class="logo">焗米遊戲公司<small>JUMI GAMES</small></div><div class="pill" id="hud">🔥 連續 0 天</div></div>
 <header class="hero"><div class="buildings" id="buildings"></div>
-<img class="cat" src="assets/jumi-real-head.webp" alt="焗米本人，一隻深色眼、一隻霧霧的淺藍白內障眼">
+<img class="cat" src="assets/jumi-real-body.webp" alt="焗米本人，一隻深色眼、一隻霧霧的淺藍白內障眼">
 <h1>🏮 焗米大街</h1>
 <p class="lede">每天3關。連打連擊。交朋友。分罐頭。<br>無廣告。無付費牆。陪我走一遍嘛。</p>
 <div id="dateline" class="sub"></div></header>
@@ -381,7 +381,7 @@ function finishCard(c,x){
 (function(){
 var sc=$('street'),sx=sc.getContext('2d'),SW=960,SH=420,WORLD=3500;
 var player={x:260,vx:0,face:1,bob:0},cam=0,keysS={},dragS=null,talkUntil=0;
-var bodyImg=img('assets/jumi-real-dance.webp');
+var bodyImg=img('assets/jumi-real-body.webp');
 var npcImgs=['customer-rabbit.png','customer-dog.png','customer-pig.png','customer-penguin.png','seagull.png','mouse.png'].map(function(f){return img('assets/'+f)});
 var SHOPS=[];
 picks.forEach(function(g,i){SHOPS.push({x:420+i*560,title:g.title,sub:'今日第'+(i+1)+'關',stage:i,color:['#e86a92','#3aa6a0','#7c6aae'][i]})});
@@ -485,7 +485,7 @@ function frame(now){
  var px=player.x-cam,py=SH-92+Math.abs(Math.sin(player.bob))*7;
  sx.fillStyle='rgba(74,44,16,.25)';sx.beginPath();sx.ellipse(px,SH-56,52,10,0,0,7);sx.fill();
  sx.save();sx.translate(px,py);sx.scale(player.face,1);sx.rotate(Math.sin(player.bob)*.05);
- if(bodyImg.naturalWidth)sx.drawImage(bodyImg,-68,-138,136,136);
+ if(bodyImg.naturalWidth)sx.drawImage(bodyImg,-88,-162,176,172);
  sx.restore();
  sx.fillStyle='#c25e00';sx.font='900 16px system-ui';sx.textAlign='center';sx.fillText('焗米（本人）',px,SH-30);
  var near=nearestShop();
